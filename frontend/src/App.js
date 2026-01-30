@@ -8,6 +8,8 @@ import ProfilePage from './pages/ProfilePage';
 import NotFoundPage from './pages/NotFoundPage'; // ← New import
 import ProtectedRoute from './components/ProtectedRoute';
 import RegionDetailPage from './pages/RegionDetailPage';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 
 function App() {
   return (
@@ -53,6 +55,9 @@ function App() {
       />
 
       <Route path="/region/:regionId" element={<RegionDetailPage />} />
+
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
 
       {/* 404 - Catch All Unknown Routes */}
       <Route path="*" element={<NotFoundPage />} />

@@ -1,7 +1,3 @@
-# import multiprocessing
-# multiprocessing.set_start_method('spawn', force=True)
-# # Force 'spawn' method for CUDA compatibility on Windows
-
 import os
 import tempfile
 import torch
@@ -12,34 +8,55 @@ from deepforest import main as deepforest_main
 from PIL import Image
 import io
 
+# SAHI
+from sahi import AutoDetectionModel
+from sahi.predict import get_sliced_prediction
+
+# ------------------- FASTAPI APP -------------------
+
 app = FastAPI(
     title="Biodiversity Counter API",
     description="Bird & Tree counting using custom YOLOv8 and DeepForest models",
     version="1.0.0"
 )
 
-# CORS - adjust origins for production
+# ------------------- CORS -------------------
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Change to your frontend domain in production, e.g., ["https://yourapp.com"]
+    allow_origins=["*"],  # Restrict in production
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# ------------------- GPU Detection -------------------
+# ------------------- GPU DETECTION -------------------
+
 device = "cuda" if torch.cuda.is_available() else "cpu"
-print(device,torch.cuda.is_available())
+print(device, torch.cuda.is_available())
 print(f"Using device: {device.upper()} {'(GPU)' if device == 'cuda' else '(CPU)'}")
 
-# ------------------- BIRD MODEL -------------------
-print("Loading custom YOLOv8 bird model...")
+# ------------------- BIRD MODEL (YOLOv8) -------------------
+
+print("Loading custom bird model...")
 model_bird = YOLO("model_bird.pt")
 if device == "cuda":
     model_bird.to(device)
-print("Bird model loaded.")
+print("Bird  model loaded.")
 
-# ------------------- TREE MODEL -------------------
+# ------------------- SAHI WRAPPER (LOAD ONCE) -------------------
+
+print("Loading bird model...")
+bird_detection_model = AutoDetectionModel.from_pretrained(
+    model_type="yolov8",
+    model_path="model_bird.pt",
+    confidence_threshold=0.1,
+    device=device,
+)
+print(" Bird model loaded.")
+
+# ------------------- TREE MODEL (DEEPFOREST) -------------------
+
 print("Loading DeepForest pre-trained tree model...")
 tree_model = deepforest_main.deepforest()
 tree_model.load_model(model_name="weecology/deepforest-tree", revision="main")
@@ -53,7 +70,8 @@ if device == "cuda":
     tree_model.model.to("cuda")
     print("DeepForest model moved to GPU!")
 
-# Tiling settings (same as your laptop script)
+# ------------------- TILING SETTINGS -------------------
+
 PATCH_SIZE = 800
 PATCH_OVERLAP = 0.1
 IOU_THRESHOLD = 0.25
@@ -66,10 +84,14 @@ print("DeepForest model fully loaded and ready.")
 async def health_check():
     return {"status": "healthy", "device": device}
 
+# ------------------- BIRD PREDICTION -------------------
+
 @app.post("/predict-birds")
 async def predict_birds(file: UploadFile = File(...)):
     if not file.content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="File must be an image")
+
+    temp_path = None
 
     try:
         contents = await file.read()
@@ -79,20 +101,9 @@ async def predict_birds(file: UploadFile = File(...)):
             img.save(tmp.name)
             temp_path = tmp.name
 
-        # SAHI for accurate detection on large images
-        from sahi import AutoDetectionModel
-        from sahi.predict import get_sliced_prediction
-
-        detection_model = AutoDetectionModel.from_pretrained(
-            model_type="yolov8",
-            model_path="model_bird.pt",
-            confidence_threshold=0.1,
-            device=device,  # Auto-use GPU!
-        )
-
         result = get_sliced_prediction(
             image=temp_path,
-            detection_model=detection_model,
+            detection_model=bird_detection_model,
             slice_height=800,
             slice_width=800,
             overlap_height_ratio=0.1,
@@ -104,15 +115,19 @@ async def predict_birds(file: UploadFile = File(...)):
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Bird prediction failed: {str(e)}")
+
     finally:
-        if 'temp_path' in locals() and os.path.exists(temp_path):
+        if temp_path and os.path.exists(temp_path):
             os.remove(temp_path)
 
+# ------------------- TREE PREDICTION -------------------
 
 @app.post("/predict-trees")
 async def predict_trees(file: UploadFile = File(...)):
     if not file.content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="File must be an image")
+
+    temp_path = None
 
     try:
         contents = await file.read()
@@ -123,7 +138,6 @@ async def predict_trees(file: UploadFile = File(...)):
             img.save(tmp.name)
             temp_path = tmp.name
 
-        # Exact same as your working laptop script
         boxes = tree_model.predict_tile(
             raster_path=temp_path,
             patch_size=PATCH_SIZE,
@@ -136,6 +150,7 @@ async def predict_trees(file: UploadFile = File(...)):
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Tree prediction failed: {str(e)}")
+
     finally:
-        if 'temp_path' in locals() and os.path.exists(temp_path):
+        if temp_path and os.path.exists(temp_path):
             os.remove(temp_path)

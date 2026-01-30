@@ -55,7 +55,8 @@ const ProfilePage = () => {
   const fetchAllUsers = async () => {
     try {
       const res = await api.get('/auth/users');
-      setUsers(res.data);
+      // console.log("res data",res.data);      
+      setUsers(res.data.data);
     } catch (err) {
       setMessage({ text: 'Failed to load users list', severity: 'error' });
     }
@@ -173,7 +174,7 @@ const ProfilePage = () => {
           )}
 
           {/* Admin: User Selector */}
-          {isAdmin && (
+          {/* {isAdmin && (
             <Paper
               elevation={6}
               sx={{
@@ -211,7 +212,7 @@ const ProfilePage = () => {
                 </Select>
               </FormControl>
             </Paper>
-          )}
+          )} */}
 
           {/* Profile Edit Form */}
           <Paper

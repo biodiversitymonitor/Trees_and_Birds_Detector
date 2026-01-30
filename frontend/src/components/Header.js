@@ -17,6 +17,10 @@ import {
 } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
 import CloseIcon from '@mui/icons-material/Close';
+import HomeIcon from '@mui/icons-material/Home';
+import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
+import PersonIcon from '@mui/icons-material/Person';
+import LogoutIcon from '@mui/icons-material/Logout';
 import { AuthContext } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
@@ -39,10 +43,12 @@ const Header = () => {
     setMobileOpen(false);
   };
 
+  // Navigation items with icons – Home first
   const navItems = [
-    ...(user?.role === 'admin' ? [{ label: 'Admin Panel', path: '/admin' }] : []),
-    { label: 'Profile', path: '/profile' },
-    { label: 'Logout', path: null, action: logout },
+    { label: 'Home', path: '/', icon: <HomeIcon /> },
+    ...(user?.role === 'admin' ? [{ label: 'Admin Panel', path: '/admin', icon: <AdminPanelSettingsIcon /> }] : []),
+    { label: 'Profile', path: '/profile', icon: <PersonIcon /> },
+    { label: 'Logout', path: null, action: logout, icon: <LogoutIcon /> },
   ];
 
   const drawer = (
@@ -68,12 +74,15 @@ const Header = () => {
                 transition: 'all 0.3s',
               }}
             >
+              <Box sx={{ mr: 2, display: 'flex', alignItems: 'center' }}>
+                {item.icon}
+              </Box>
               <ListItemText
                 primary={item.label}
                 primaryTypographyProps={{
                   fontWeight: 600,
                   fontSize: '1.1rem',
-                  textAlign: 'center',
+                  textAlign: 'left',
                 }}
               />
             </ListItemButton>
@@ -94,7 +103,7 @@ const Header = () => {
         }}
       >
         <Toolbar sx={{ minHeight: { xs: 64, md: 110 }, px: { xs: 2, sm: 4 } }}>
-          {/* Logo + Title with SVG Leaf */}
+          {/* Logo + Title */}
           <Typography
             variant="h3"
             component="div"
@@ -114,7 +123,7 @@ const Header = () => {
               src={leafLogoSvg}
               alt="Leaf logo"
               style={{
-                height: '1.4em',           // Scales perfectly with text
+                height: '1.4em',
                 width: '1.4em',
                 verticalAlign: 'middle',
               }}
@@ -129,6 +138,7 @@ const Header = () => {
                 <Button
                   key={item.label}
                   variant="outlined"
+                  startIcon={item.icon}
                   onClick={() => (item.action ? item.action() : navigate(item.path))}
                   sx={{
                     color: 'white',

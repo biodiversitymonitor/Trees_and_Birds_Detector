@@ -72,8 +72,8 @@ const AdminDashboardPage = () => {
       const [usersRes, bioRes] = await Promise.all([
         api.get('/auth/users'),
         api.get('/biodiversities'),
-      ]);
-      setUsers(usersRes.data);
+      ]);      
+      setUsers(usersRes.data.data);
       setBiodiversities(bioRes.data);
       setLoading(false);
     } catch (err) {
@@ -94,7 +94,25 @@ const AdminDashboardPage = () => {
     e.preventDefault();
     try {
       await api.post('/auth/register', addForm);
-      Swal.fire({ icon: 'success', title: 'New user added!', toast: true, timer: 3000 });
+      Swal.fire({
+        icon: 'success',
+        title: 'New user added!',
+        text: 'The user has been created successfully.',
+        position: 'center',
+        showConfirmButton: false,
+        timer: 3000,
+        timerProgressBar: true,
+        backdrop: 'rgba(0,0,0,0.4)',
+        customClass: {
+          popup: 'swal2-rounded swal2-shadow'
+        },
+        showClass: {
+          popup: 'animate__animated animate__fadeInUp'
+        },
+        hideClass: {
+          popup: 'animate__animated animate__fadeOutDown'
+        }
+      });
       setAddForm({ name: '', email: '', password: '', role: 'user' });
       fetchData();
     } catch (err) {

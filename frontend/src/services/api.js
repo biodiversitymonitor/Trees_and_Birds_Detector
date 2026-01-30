@@ -2,34 +2,36 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: '/api', // Proxied to backend
-  // timeout: 30000, 30 second timeout (prevents hanging forever)
-  withCredentials: true, // Only if using httpOnly cookies (optional)
+  baseURL: '/api',
+  withCredentials: true,
 });
 
-// Request interceptor: Add JWT token
+// Request interceptor (unchanged)
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
   },
-  (error) => {
-    return Promise.reject(error);
-  }
+  (error) => Promise.reject(error)
 );
 
-// Response interceptor: Handle 401 (token expired/invalid)
+// FIXED Response interceptor
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      // Token expired or invalid → logout user
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      window.location.href = '/login'; // Redirect to login
+      // Skip redirect during login attempts
+      if (error.config?.url?.includes('/auth/login')) {
+        return Promise.reject(error); // Let LoginPage handle error normally
+      }
+
+      // For OTHER protected routes: clear session & redirect
+      sessionStorage.removeItem('token');
+      sessionStorage.removeItem('user');
+      window.location.href = '/login';
     }
     return Promise.reject(error);
   }
